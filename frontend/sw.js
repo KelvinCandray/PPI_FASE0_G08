@@ -1,4 +1,4 @@
-const CACHE_NAME = 'poc-v1';
+const CACHE_NAME = 'carga-academica-v2';
 const ASSETS = ['/', '/index.html', '/manifest.json'];
 
 self.addEventListener('install', (e) => {
@@ -16,3 +16,4 @@ self.addEventListener('fetch', (e) => {
     fetch(e.request).catch(() => caches.match(e.request))
   );
 });
+

@@ -1,71 +1,411 @@
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="manifest" href="/manifest.json">
-  <title>PoC Fase 0 - PWA</title>
+  <title>Sistema de Asignación de Carga Académica - Grupo 08</title>
   <style>
-    body {
-      font-family: sans-serif;
-      padding: 2rem;
-      text-align: center;
-    }
-
-    .card {
-      border: 1px solid #4296c7;
-      padding: 1.5rem;
-      border-radius: 8px;
-      margin-top: 1rem;
-    }
-
-    button {
-      padding: 0.5rem 1rem;
-      font-size: 1rem;
-      cursor: pointer;
-    }
+    :root { --primary: #1b4f72; --secondary: #2874a6; --bg: #f4f6f9; --card: #ffffff; --border: #dce1e7; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); margin: 0; color: #2c3e50; }
+    header { background: var(--primary); color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+    .cluster-badge { background: rgba(255,255,255,0.15); padding: 0.4rem 0.8rem; border-radius: 6px; font-size: 0.85rem; }
+    .container { max-width: 1100px; margin: 1.5rem auto; padding: 0 1rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 2px 4px rgba(0,0,0,0.04); }
+    h2, h3 { margin-top: 0; color: var(--primary); }
+    button { background: var(--secondary); color: white; border: none; padding: 0.55rem 1rem; border-radius: 5px; cursor: pointer; font-weight: 600; }
+    button:hover { background: var(--primary); }
+    button.danger { background: #c0392b; }
+    button.success { background: #27ae60; }
+    button.warning { background: #d35400; }
+    select, input { padding: 0.5rem; border: 1px solid #bdc3c7; border-radius: 5px; font-size: 0.95rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.92rem; }
+    th, td { border: 1px solid var(--border); padding: 0.65rem; text-align: left; }
+    th { background: #eaf2f8; color: var(--primary); }
+    .badge { padding: 0.25rem 0.6rem; border-radius: 12px; font-size: 0.8rem; font-weight: bold; }
+    .badge-abierto { background: #d4efdf; color: #1e8449; }
+    .badge-cerrado { background: #fadbd8; color: #922b21; }
+    .badge-borrador { background: #fcf3cf; color: #9a7d0a; }
+    .badge-oficial { background: #d6eaf8; color: #1b4f72; }
+    .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: end; margin-top: 1rem; }
+    .hidden { display: none; }
   </style>
 </head>
-
 <body>
-  <h1>Prueba de Concepto - Fase 0</h1>
-  <p>PPI115 - Docente: Ing. Carlos Balmore</p>
-  <p><b>Grupo: 08</b><br><br>Integrantes: <br>
-    <br>KELVIN JAIR ZACARÍAS CANDRAY ZC23006
-    <br>JOSE NAPOLEON BOLAÑOS FLORES BF24010
-    <br>EDUARDO ERNESTO RIVAS AGUILAR RA19027
-    <br>ERICK GEOVANY GARCÍA SANCHEZ GS25016
-  </p>
-  <button onclick="fetchNodeInfo()">Consultar Backend</button>
 
-  <div class="card">
-    <p><strong>Nodo que respondió:</strong> <span id="node-name">-</span></p>
-    <p><strong>IP del Nodo:</strong> <span id="node-ip">-</span></p>
-    <p><strong>Visitas registradas en sesión:</strong> <span id="session-views">-</span></p>
-    <p><strong>ID de Sesión (Compartida):</strong> <span id="session-id">-</span></p>
+<header>
+  <div>
+    <strong>UES - Asignación de Carga Académica (Grupo 08)</strong><br>
+    <small>Ecosistema Monosede | PPI115</small>
+  </div>
+  <div class="cluster-badge" id="cluster-info">Conectando al clúster...</div>
+</header>
+
+<div class="container">
+
+  <!-- PANTALLA DE LOGIN SIMULADO VÍA IdP -->
+  <div id="login-view" class="card">
+    <h2>Autenticación Federada (Proveedor de Identidad - IdP)</h2>
+    <p>Seleccione un perfil institucional emitido por el IdP (Grupos 1 y 3) para probar los roles y reglas de negocio:</p>
+    <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;">
+      <select id="select-perfil" style="min-width: 350px;"></select>
+      <button onclick="iniciarSesionIdP()">Ingresar con IdP</button>
+    </div>
   </div>
 
-  <script>
-    // Registro del Service Worker para soporte PWA
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js')
-        .then(() => console.log('Service Worker registrado correctamente'));
+  <!-- PANEL PRINCIPAL AUTENTICADO -->
+  <div id="app-view" class="hidden">
+    <div class="card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+      <div>
+        <strong id="user-name" style="font-size: 1.1rem;"></strong><br>
+        <small id="user-meta"></small>
+      </div>
+      <div style="display: flex; gap: 0.5rem;">
+        <button onclick="cargarDatosGenerales()">Actualizar Estado (Probar Balanceo)</button>
+        <button class="danger" onclick="cerrarSesion()">Cerrar Sesión</button>
+      </div>
+    </div>
+
+    <!-- SECCIÓN VICEDECANO: APERTURA Y CIERRE DE CICLO -->
+    <div id="panel-vicedecano" class="card hidden">
+      <h3>Panel de Vicedecano(a) de Facultad</h3>
+      <p>Apertura y cierre oficial del ciclo académico para toda la facultad.</p>
+      <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+        <input type="number" id="ciclo-anio" value="2026" style="width: 90px;">
+        <select id="ciclo-num">
+          <option value="1">Ciclo I</option>
+          <option value="2">Ciclo II</option>
+        </select>
+        <button class="success" onclick="aperturarCiclo()">Aperturar Nuevo Ciclo</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Ciclo</th><th>Facultad</th><th>Estado</th><th>Apertura</th><th>Cierre</th><th>Acción</th></tr>
+        </thead>
+        <tbody id="tabla-ciclos"></tbody>
+      </table>
+    </div>
+
+    <!-- SECCIÓN ESCUELA: DIRECTOR Y JEFES DE DEPARTAMENTO -->
+    <div id="panel-escuela" class="card hidden">
+      <h3>Gestión de Carga Académica de Escuela</h3>
+      <div id="estado-ciclo-escuela" style="margin-bottom: 1rem;"></div>
+
+      <div id="accion-crear-carga" class="hidden">
+        <button class="success" onclick="crearCargaEscuela()">Inicializar Asignación de Carga del Ciclo</button>
+      </div>
+
+      <div id="gestion-carga-activa" class="hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; background: #f8f9f9; padding: 0.8rem; border-radius: 6px;">
+          <div>
+            <strong>Estado de la Carga:</strong> <span id="badge-estado-carga"></span>
+          </div>
+          <button id="btn-oficializar" class="warning hidden" onclick="oficializarCarga()">Oficializar Carga Académica</button>
+        </div>
+
+        <!-- Formulario para agregar asignación -->
+        <div id="form-asignacion" class="grid-form">
+          <div>
+            <label><small>Departamento</small></label><br>
+            <select id="asig-depto" style="width: 100%;"></select>
+          </div>
+          <div>
+            <label><small>Materia (Plan de Estudios)</small></label><br>
+            <select id="asig-materia" style="width: 100%;"></select>
+          </div>
+          <div>
+            <label><small>Docente</small></label><br>
+            <select id="asig-docente" style="width: 100%;"></select>
+          </div>
+          <div>
+            <label><small>Tipo Grupo</small></label><br>
+            <select id="asig-tipo" style="width: 100%;">
+              <option value="TEORICO">Teórico</option>
+              <option value="LABORATORIO">Laboratorio</option>
+              <option value="DISCUSION">Discusión</option>
+            </select>
+          </div>
+          <div>
+            <label><small>N° Grupo</small></label><br>
+            <input type="number" id="asig-grupo" value="1" min="1" style="width: 100%; box-sizing: border-box;">
+          </div>
+          <div>
+            <button onclick="agregarAsignacion()" style="width: 100%;">+ Asignar</button>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr><th>Código</th><th>Materia</th><th>Tipo / Grupo</th><th>Departamento</th><th>Docente Asignado</th><th>Horas</th><th>Acción</th></tr>
+          </thead>
+          <tbody id="tabla-detalle-carga"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SECCIÓN DOCENTE: CONSULTA DE CARGA PROPIA (INCLUYE DIRECTOR Y JEFES) -->
+    <div id="panel-docente" class="card hidden">
+      <h3>Mi Carga Académica Asignada (Vista Docente)</h3>
+      <p><small>Muestra las asignaturas asignadas a su usuario en la escuela.</small></p>
+      <table>
+        <thead>
+          <tr><th>Ciclo</th><th>Código</th><th>Materia</th><th>UV</th><th>Grupo</th><th>Horas</th><th>Estado Carga</th></tr>
+        </thead>
+        <tbody id="tabla-mi-carga"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+
+  let currentUser = null;
+  let cargaActivaId = null;
+  let catalogos = { materias: [], departamentos: [], docentes: [] };
+
+  async function init() {
+    // Cargar perfiles del simulador IdP
+    const perfilesResp = await fetch('/mock/idp/perfiles-prueba');
+    const perfiles = await perfilesResp.json();
+    const sel = document.getElementById('select-perfil');
+    sel.innerHTML = perfiles.map(p => `<option value="${p.id}">${p.nombre} — Roles: [${p.roles.join(', ')}]</option>`).join('');
+
+    await verificarSesion();
+  }
+
+  async function verificarSesion() {
+    const res = await fetch('/api/v1/auth/me');
+    const data = await res.json();
+    document.getElementById('cluster-info').innerText = `Nodo: ${data.nodo} (${data.ip})`;
+
+    if (data.authenticated) {
+      currentUser = data.user;
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+      document.getElementById('user-name').innerText = currentUser.nombre;
+      document.getElementById('user-meta').innerText =
+        `Email: ${currentUser.email} | Roles: ${currentUser.roles.join(', ')} | Facultad: ${currentUser.facultad_id} | Escuela: ${currentUser.escuela_id || 'N/A'}`;
+      await cargarDatosGenerales();
+    } else {
+      document.getElementById('login-view').classList.remove('hidden');
+      document.getElementById('app-view').classList.add('hidden');
+    }
+  }
+
+  async function iniciarSesionIdP() {
+    const usuario_id = document.getElementById('select-perfil').value;
+    // 1. Obtener JWT desde el IdP
+    const idpResp = await fetch('/mock/idp/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ usuario_id })
+    });
+    const { token } = await idpResp.json();
+
+    // 2. Enviar token a nuestro Backend (Aprovisionamiento JIT + Redis)
+    const authResp = await fetch('/api/v1/auth/callback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token })
+    });
+    if (authResp.ok) await verificarSesion();
+  }
+
+  async function cerrarSesion() {
+    await fetch('/api/v1/auth/logout', { method: 'POST' });
+    currentUser = null;
+    await verificarSesion();
+  }
+
+  async function cargarDatosGenerales() {
+    const meRes = await fetch('/api/v1/auth/me');
+    const meData = await meRes.json();
+    document.getElementById('cluster-info').innerText = `Nodo: ${meData.nodo} (${meData.ip})`;
+
+    const roles = currentUser.roles;
+
+    // Mostrar paneles según rol
+    document.getElementById('panel-vicedecano').classList.toggle('hidden', !roles.includes('VICEDECANO'));
+    document.getElementById('panel-escuela').classList.toggle('hidden', !roles.includes('DIRECTOR') && !roles.includes('JEFE_DEPARTAMENTO'));
+    document.getElementById('panel-docente').classList.toggle('hidden', !roles.includes('DOCENTE'));
+
+    if (roles.includes('VICEDECANO')) await cargarCiclosVicedecano();
+    if (roles.includes('DIRECTOR') || roles.includes('JEFE_DEPARTAMENTO')) {
+      await cargarCatalogos();
+      await cargarCargaEscuela();
+    }
+    if (roles.includes('DOCENTE')) await cargarMiCargaDocente();
+  }
+
+  // --- FUNCIONES VICEDECANO ---
+  async function cargarCiclosVicedecano() {
+    const res = await fetch('/api/v1/ciclos');
+    const ciclos = await res.json();
+    document.getElementById('tabla-ciclos').innerHTML = ciclos.map(c => `
+      <tr>
+        <td>Ciclo ${c.numero_ciclo} - ${c.anio}</td>
+        <td>${c.facultad_id}</td>
+        <td><span class="badge ${c.estado === 'ABIERTO' ? 'badge-abierto' : 'badge-cerrado'}">${c.estado}</span></td>
+        <td>${new Date(c.fecha_apertura).toLocaleString()}</td>
+        <td>${c.fecha_cierre ? new Date(c.fecha_cierre).toLocaleString() : '-'}</td>
+        <td>${c.estado === 'ABIERTO' ? `<button class="danger" onclick="cerrarCiclo(${c.id})">Cerrar Ciclo</button>` : 'Inmutable'}</td>
+      </tr>
+    `).join('');
+  }
+
+  async function aperturarCiclo() {
+    const anio = document.getElementById('ciclo-anio').value;
+    const numero_ciclo = document.getElementById('ciclo-num').value;
+    const res = await fetch('/api/v1/ciclos/aperturar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ anio: Number(anio), numero_ciclo: Number(numero_ciclo) })
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error);
+    await cargarCiclosVicedecano();
+  }
+
+  async function cerrarCiclo(id) {
+    if (!confirm('¿Seguro que desea cerrar el ciclo? Nadie podrá volver a editar las cargas.')) return;
+    const res = await fetch(`/api/v1/ciclos/${id}/cerrar`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error);
+    await cargarCiclosVicedecano();
+  }
+
+  // --- FUNCIONES ESCUELA (DIRECTOR / JEFE DEPTO) ---
+  async function cargarCatalogos() {
+    const res = await fetch('/api/v1/catalogos');
+    catalogos = await res.json();
+
+    document.getElementById('asig-depto').innerHTML = catalogos.departamentos
+      .map(d => `<option value="${d.id}">${d.nombre}</option>`).join('');
+
+    document.getElementById('asig-materia').innerHTML = catalogos.materias
+      .map(m => `<option value="${m.id}">${m.codigo} - ${m.nombre} (${m.uv} UV)</option>`).join('');
+
+    document.getElementById('asig-docente').innerHTML = catalogos.docentes
+      .map(doc => `<option value="${doc.id}">${doc.nombre}</option>`).join('');
+  }
+
+  async function cargarCargaEscuela() {
+    const res = await fetch('/api/v1/carga/activa');
+    const { ciclo, carga, detalles } = await res.json();
+    const esDirector = currentUser.roles.includes('DIRECTOR');
+
+    const infoCicloDiv = document.getElementById('estado-ciclo-escuela');
+    if (!ciclo) {
+      infoCicloDiv.innerHTML = `<span class="badge badge-cerrado">Sin ciclos registrados en la facultad. Espere al Vicedecano.</span>`;
+      return;
     }
 
-    async function fetchNodeInfo() {
-      try {
-        const res = await fetch('/api/v1/info');
-        const data = await res.json();
-        document.getElementById('node-name').innerText = data.node || data.nodo;
-        document.getElementById('node-ip').innerText = data.ip || '127.0.0.1';
-        document.getElementById('session-views').innerText = data.views || data.visitas;
-        document.getElementById('session-id').innerText = data.sessionId;
-      } catch (err) {
-        console.error('Error al consultar la API:', err);
+    infoCicloDiv.innerHTML = `<strong>Ciclo Actual:</strong> Ciclo ${ciclo.numero_ciclo}-${ciclo.anio} 
+      <span class="badge ${ciclo.estado === 'ABIERTO' ? 'badge-abierto' : 'badge-cerrado'}">${ciclo.estado}</span>`;
+
+    if (!carga) {
+      document.getElementById('gestion-carga-activa').classList.add('hidden');
+      document.getElementById('accion-crear-carga').classList.toggle('hidden', !(esDirector && ciclo.estado === 'ABIERTO'));
+      if (!esDirector && ciclo.estado === 'ABIERTO') {
+        infoCicloDiv.innerHTML += `<p><small>El Director de Escuela aún no ha inicializado la asignación de carga para este ciclo.</small></p>`;
       }
+      return;
     }
-  </script>
-</body>
 
+    cargaActivaId = carga.id;
+    document.getElementById('accion-crear-carga').classList.add('hidden');
+    document.getElementById('gestion-carga-activa').classList.remove('hidden');
+
+    const badgeCarga = document.getElementById('badge-estado-carga');
+    badgeCarga.innerText = carga.estado;
+    badgeCarga.className = `badge ${carga.estado === 'BORRADOR' ? 'badge-borrador' : 'badge-oficial'}`;
+
+    // Determinar si el usuario actual puede editar
+    const puedeEditar = ciclo.estado === 'ABIERTO' && (carga.estado === 'BORRADOR' || esDirector);
+    document.getElementById('form-asignacion').classList.toggle('hidden', !puedeEditar);
+    document.getElementById('btn-oficializar').classList.toggle('hidden', !(esDirector && ciclo.estado === 'ABIERTO' && carga.estado === 'BORRADOR'));
+
+    document.getElementById('tabla-detalle-carga').innerHTML = detalles.map(d => `
+      <tr>
+        <td>${d.materia_codigo}</td>
+        <td>${d.materia_nombre}</td>
+        <td>${d.tipo_grupo} - G${d.numero_grupo}</td>
+        <td>${d.departamento_id}</td>
+        <td>${d.docente_nombre}</td>
+        <td>${d.horas_asignadas}h</td>
+        <td>${puedeEditar ? `<button class="danger" onclick="eliminarAsignacion(${d.id})">Quitar</button>` : 'Bloqueado'}</td>
+      </tr>
+    `).join('');
+  }
+
+  async function crearCargaEscuela() {
+    const res = await fetch('/api/v1/carga/crear', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error);
+    await cargarCargaEscuela();
+  }
+
+  async function agregarAsignacion() {
+    const docenteSel = document.getElementById('asig-docente');
+    const body = {
+      departamento_id: document.getElementById('asig-depto').value,
+      materia_id: Number(document.getElementById('asig-materia').value),
+      docente_id: docenteSel.value,
+      docente_nombre: docenteSel.options[docenteSel.selectedIndex].text,
+      tipo_grupo: document.getElementById('asig-tipo').value,
+      numero_grupo: Number(document.getElementById('asig-grupo').value),
+      horas_asignadas: 4
+    };
+
+    const res = await fetch(`/api/v1/carga/${cargaActivaId}/detalle`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error);
+    await cargarDatosGenerales();
+  }
+
+  async function eliminarAsignacion(detalleId) {
+    const res = await fetch(`/api/v1/carga/${cargaActivaId}/detalle/${detalleId}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error);
+    await cargarDatosGenerales();
+  }
+
+  async function oficializarCarga() {
+    if (!confirm('¿Oficializar carga? Los Jefes de Departamento ya no podrán editarla.')) return;
+    const res = await fetch(`/api/v1/carga/${cargaActivaId}/oficializar`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error);
+    await cargarDatosGenerales();
+  }
+
+  // --- FUNCIONES DOCENTE ---
+  async function cargarMiCargaDocente() {
+    const res = await fetch('/api/v1/carga/mi-carga');
+    const filas = await res.json();
+    document.getElementById('tabla-mi-carga').innerHTML = filas.length === 0
+      ? '<tr><td colspan="7">No tiene materias asignadas aún.</td></tr>'
+      : filas.map(f => `
+        <tr>
+          <td>Ciclo ${f.numero_ciclo}-${f.anio} (${f.estado_ciclo})</td>
+          <td>${f.materia_codigo}</td>
+          <td>${f.materia_nombre}</td>
+          <td>${f.uv}</td>
+          <td>${f.tipo_grupo} - G${f.numero_grupo}</td>
+          <td>${f.horas_asignadas}h</td>
+          <td>${f.estado_carga}</td>
+        </tr>
+      `).join('');
+  }
+
+  init();
+</script>
+</body>
 </html>

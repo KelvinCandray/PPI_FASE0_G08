@@ -5,14 +5,43 @@ services:
     ports:
       - "6379:6379"
 
+  postgres:
+    image: postgres:15-alpine
+    container_name: postgres-carga
+    environment:
+      - POSTGRES_USER=admin_carga
+      - POSTGRES_PASSWORD=pass_carga_2026
+      - POSTGRES_DB=carga_academica_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  mock-ecosistema:
+    build: ./mock-ecosistema
+    container_name: mock-ecosistema
+    environment:
+      - JWT_SECRET=secreto_compartido_ecosistema_ues_2026
+    ports:
+      - "4000:4000"
+
   backend1:
     build: ./backend
     environment:
       - NODE_NAME=Nodo-01
       - NODE_IP=127.0.0.1
       - PORT=3000
+      - DB_URL=postgresql://admin_carga:pass_carga_2026@postgres:5432/carga_academica_db
+      - REDIS_URL=redis://redis:6379
+      - MOCK_ECOSISTEMA_URL=http://mock-ecosistema:4000
+      - JWT_SECRET=secreto_compartido_ecosistema_ues_2026
+      - M2M_CLIENT_ID=carga-academica-client
+      - M2M_CLIENT_SECRET=secret-carga-123
     depends_on:
       - redis
+      - postgres
+      - mock-ecosistema
 
   backend2:
     build: ./backend
@@ -20,8 +49,16 @@ services:
       - NODE_NAME=Nodo-02
       - NODE_IP=127.0.0.2
       - PORT=3000
+      - DB_URL=postgresql://admin_carga:pass_carga_2026@postgres:5432/carga_academica_db
+      - REDIS_URL=redis://redis:6379
+      - MOCK_ECOSISTEMA_URL=http://mock-ecosistema:4000
+      - JWT_SECRET=secreto_compartido_ecosistema_ues_2026
+      - M2M_CLIENT_ID=carga-academica-client
+      - M2M_CLIENT_SECRET=secret-carga-123
     depends_on:
       - redis
+      - postgres
+      - mock-ecosistema
 
   backend3:
     build: ./backend
@@ -29,8 +66,16 @@ services:
       - NODE_NAME=Nodo-03
       - NODE_IP=127.0.0.3
       - PORT=3000
+      - DB_URL=postgresql://admin_carga:pass_carga_2026@postgres:5432/carga_academica_db
+      - REDIS_URL=redis://redis:6379
+      - MOCK_ECOSISTEMA_URL=http://mock-ecosistema:4000
+      - JWT_SECRET=secreto_compartido_ecosistema_ues_2026
+      - M2M_CLIENT_ID=carga-academica-client
+      - M2M_CLIENT_SECRET=secret-carga-123
     depends_on:
       - redis
+      - postgres
+      - mock-ecosistema
 
   frontend-proxy:
     image: nginx:alpine
@@ -43,3 +88,7 @@ services:
       - backend1
       - backend2
       - backend3
+      - mock-ecosistema
+
+volumes:
+  postgres_data:

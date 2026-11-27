@@ -1,11 +1,13 @@
 {
-  "name": "poc-backend",
+  "name": "backend-carga-academica",
   "version": "1.0.0",
   "main": "server.js",
   "dependencies": {
-    "connect-redis": "^7.1.1",
+    "connect-redis": "^7.1.0",
     "express": "^4.18.2",
-    "express-session": "^1.18.0",
-    "redis": "^4.6.13"
+    "express-session": "^1.17.3",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.11.3",
+    "redis": "^4.6.10"
   }
 }
