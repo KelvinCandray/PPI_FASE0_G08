@@ -8,6 +8,7 @@ app.use(cors());
 
 const JWT_SECRET = process.env.JWT_SECRET || 'secreto_compartido_ecosistema_ues_2026';
 
+// Usuarios del IdP (Incluye Administrador del Sistema - CU-06 / CU-10)
 const USUARIOS_IDP = [
   {
     id: 'USR-001',
@@ -53,7 +54,26 @@ const USUARIOS_IDP = [
     facultad_id: 'FIA',
     escuela_id: 'EISI',
     departamento_id: 'DEP-SW'
+  },
+  {
+    id: 'USR-006',
+    nombre: 'Ing. Luis Hernández (Administrador de Sistema)',
+    email: 'admin.sistemas@ues.edu.sv',
+    roles: ['ADMINISTRADOR'],
+    facultad_id: 'FIA',
+    escuela_id: null,
+    departamento_id: null
   }
+];
+
+// Catálogos Maestros Institucionales (INT-02)
+const FACULTADES = [
+  { id: 'FIA', nombre: 'Facultad de Ingeniería y Arquitectura' }
+];
+
+const ESCUELAS = [
+  { id: 'EISI', facultad_id: 'FIA', nombre: 'Escuela de Ingeniería de Sistemas Informáticos', carrera: 'Ingeniería de Sistemas Informáticos' },
+  { id: 'EII', facultad_id: 'FIA', nombre: 'Escuela de Ingeniería Industrial', carrera: 'Ingeniería Industrial' }
 ];
 
 const DEPARTAMENTOS = [
@@ -61,6 +81,15 @@ const DEPARTAMENTOS = [
   { id: 'DEP-INF', escuela_id: 'EISI', nombre: 'Departamento de Redes e Infraestructura' }
 ];
 
+// Procesos de Grado activos por docente (INT-03: cada proceso descuenta 2h del tope de 14h)
+const PROCESOS_GRADO_ACTIVOS = {
+  'USR-002': 0,
+  'USR-003': 1, // 1 proceso = 2h descontadas (máximo efectivo 12h clase)
+  'USR-004': 0,
+  'USR-005': 2  // 2 procesos = 4h descontadas (máximo efectivo 10h clase)
+};
+
+// --- ENDPOINTS IdP (INT-01) ---
 app.get('/idp/perfiles-prueba', (req, res) => {
   res.json(USUARIOS_IDP);
 });
@@ -70,7 +99,7 @@ app.post('/idp/login', (req, res) => {
   const user = USUARIOS_IDP.find(u => u.id === usuario_id);
   if (!user) return res.status(401).json({ error: 'Usuario no encontrado en IdP' });
 
-  const token = jwt.sign(user, JWT_SECRET, { expiresIn: '8h' });
+  const token = jwt.sign(user, JWT_SECRET, { expiresIn: '30m' });
   res.json({ token, user });
 });
 
@@ -96,10 +125,18 @@ function verificarM2M(req, res, next) {
   }
 }
 
+// --- ENDPOINTS CATÁLOGOS INSTITUCIONALES (INT-02) ---
+app.get('/registro/facultades', verificarM2M, (req, res) => {
+  res.json(FACULTADES);
+});
+
+app.get('/registro/escuelas', verificarM2M, (req, res) => {
+  res.json(ESCUELAS);
+});
+
 app.get('/registro/departamentos', verificarM2M, (req, res) => {
   const { escuela_id } = req.query;
-  const filtrados = escuela_id ? DEPARTAMENTOS.filter(d => d.escuela_id === escuela_id) : DEPARTAMENTOS;
-  res.json(filtrados);
+  res.json(escuela_id ? DEPARTAMENTOS.filter(d => d.escuela_id === escuela_id) : DEPARTAMENTOS);
 });
 
 app.get('/registro/docentes', verificarM2M, (req, res) => {
@@ -112,6 +149,14 @@ app.get('/registro/docentes', verificarM2M, (req, res) => {
   res.json(docentes);
 });
 
+// --- ENDPOINT SISTEMA DE PROCESOS DE GRADO (INT-03) ---
+app.get('/grado/procesos-activos', verificarM2M, (req, res) => {
+  const { docente_id } = req.query;
+  if (!docente_id) return res.status(400).json({ error: 'docente_id requerido' });
+  const cantidad = PROCESOS_GRADO_ACTIVOS[docente_id] ?? 0;
+  res.json({ docente_id, procesos_activos: cantidad, horas_descontadas: cantidad * 2 });
+});
+
 app.listen(4000, '0.0.0.0', () => {
-  console.log('Simulador IdP y Registro de Personas activo en puerto 4000');
+  console.log('Simulador IdP, Catálogos y Procesos de Grado activo en puerto 4000');
 });
